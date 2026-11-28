@@ -276,6 +276,7 @@ class NudgeAccessibilityService : AccessibilityService() {
         when (streamType) {
             AudioManager.STREAM_MUSIC -> {
                 mediaNormalizedVolume = frac
+                mediaNormalizedVolumeState.value = frac
                 if (resolveActiveVolumeStream() == ActiveVolumeStream.MEDIA) {
                     volumeFraction.value = if (isMuteAllSoundsActiveState.value) 0f else frac
                 }
@@ -568,6 +569,8 @@ class NudgeAccessibilityService : AccessibilityService() {
     @Volatile
     private var mediaNormalizedVolume = 0.5f
 
+    private val mediaNormalizedVolumeState = MutableStateFlow(0.5f)
+
     @Volatile
     private var ringNormalizedVolume = 0.5f
 
@@ -786,6 +789,7 @@ class NudgeAccessibilityService : AccessibilityService() {
                     } else {
                         (getStoredStepsForStream(AudioManager.STREAM_MUSIC).toFloat() / 100f).coerceIn(0f, 1f)
                     }
+                    mediaNormalizedVolumeState.value = mediaNormalizedVolume
                     if (activeStreamEnum == ActiveVolumeStream.MEDIA) {
                         volumeFraction.value = if (isMuteAllSoundsActiveState.value) 0f else mediaNormalizedVolume
                     }
@@ -1325,11 +1329,7 @@ class NudgeAccessibilityService : AccessibilityService() {
 
         val isCanceled = (event.flags and (KeyEvent.FLAG_CANCELED or KeyEvent.FLAG_CANCELED_LONG_PRESS)) != 0
         if (isCanceled) {
-<<<<<<< HEAD
             markButtonReleasedAndHideEdgePop(keyCode, event.scanCode, currentSettings)
-=======
-            markButtonReleasedAndHideEdgePop(keyCode, currentSettings)
->>>>>>> 3327e2aeb19543d5bbc4f3f5ec5bfa115ae0a5fe
             dismissVolumeHud()
             cancelHoldRepeatLoop(isUp = true)
             cancelHoldRepeatLoop(isUp = false)
@@ -1344,10 +1344,7 @@ class NudgeAccessibilityService : AccessibilityService() {
             keyHeldDown = false
             consumedUpKeyDown = false
             consumedDownKeyDown = false
-<<<<<<< HEAD
             chordFired = false
-=======
->>>>>>> 3327e2aeb19543d5bbc4f3f5ec5bfa115ae0a5fe
             isHoldingVolUpAtMax.value = false
             isHoldingVolDownAtMin.value = false
             clearAllEdgePops()
@@ -1355,11 +1352,7 @@ class NudgeAccessibilityService : AccessibilityService() {
         }
 
         if (event.action == KeyEvent.ACTION_UP) {
-<<<<<<< HEAD
             markButtonReleasedAndHideEdgePop(keyCode, event.scanCode, currentSettings)
-=======
-            markButtonReleasedAndHideEdgePop(keyCode, currentSettings)
->>>>>>> 3327e2aeb19543d5bbc4f3f5ec5bfa115ae0a5fe
         }
 
         if (keyCode == KeyEvent.KEYCODE_VOLUME_UP || keyCode == KeyEvent.KEYCODE_VOLUME_DOWN) {
@@ -1681,15 +1674,9 @@ class NudgeAccessibilityService : AccessibilityService() {
                 volumeHoldThinJob?.cancel()
                 if (hudIsActive || isUp) {
                     volumeHoldThinJob = serviceScope.launch {
-<<<<<<< HEAD
                         delay(350L)
                         val latest = effectiveSettingsState.value
                         if ((volUpIsDown || volDownIsDown) && latest.enableThinVolumeHud) {
-=======
-                        delay(400L)
-                        val latest = effectiveSettingsState.value
-                        if ((volUpIsDown || volDownIsDown || keyHeldDown) && latest.enableThinVolumeHud) {
->>>>>>> 3327e2aeb19543d5bbc4f3f5ec5bfa115ae0a5fe
                             isHudThin.value = true
                         }
                     }
@@ -2371,6 +2358,14 @@ class NudgeAccessibilityService : AccessibilityService() {
     private fun showAudioMixerModal() {
         hudShowDelayJob?.cancel()
         hudShowDelayJob = null
+        if (::fineVolumeController.isInitialized) {
+            val freshMusic = fineVolumeController.readSystemNormalizedVolume(AudioManager.STREAM_MUSIC)
+            mediaNormalizedVolume = freshMusic
+            mediaNormalizedVolumeState.value = freshMusic
+            val freshCall = fineVolumeController.readSystemNormalizedVolume(AudioManager.STREAM_VOICE_CALL)
+            callNormalizedVolume = freshCall
+            callNormalizedVolumeState.value = freshCall
+        }
         if (::appVolumeController.isInitialized) {
             appVolumeController.bindShizukuAudioService()
             appVolumeController.refreshActiveApps()
@@ -2594,6 +2589,13 @@ class NudgeAccessibilityService : AccessibilityService() {
         modalDismissedTimeMs = SystemClock.uptimeMillis()
         val settings = effectiveSettingsState.value
         if (settings.enableVolumeSliderHud) {
+            if (!isMuteAllSoundsActiveState.value) {
+                volumeFraction.value = when (resolveActiveVolumeStream()) {
+                    ActiveVolumeStream.CALL -> callNormalizedVolume
+                    ActiveVolumeStream.RING -> ringNormalizedVolume
+                    ActiveVolumeStream.MEDIA -> mediaNormalizedVolume
+                }
+            }
             hudActive.value = true
             resetHudAutoHide(settings.hudAutoHideMs.toLong())
             hudCollapseGoneJob?.cancel()
@@ -2934,7 +2936,11 @@ class NudgeAccessibilityService : AccessibilityService() {
         val applied = if (::fineVolumeController.isInitialized) {
             fineVolumeController.setStreamFromTouchDrag(AudioManager.STREAM_MUSIC, fraction)
         } else fraction
-        volumeFraction.value = applied
+        mediaNormalizedVolume = applied
+        mediaNormalizedVolumeState.value = applied
+        if (resolveActiveVolumeStream() == ActiveVolumeStream.MEDIA) {
+            volumeFraction.value = applied
+        }
     }
 
     private fun applyAudioVolumeStep(
@@ -2962,7 +2968,11 @@ class NudgeAccessibilityService : AccessibilityService() {
         lastProgrammaticAudioTimeMs = now
 
         if (streamType == AudioManager.STREAM_MUSIC) {
-            volumeFraction.value = appliedFrac
+            mediaNormalizedVolume = appliedFrac
+            mediaNormalizedVolumeState.value = appliedFrac
+            if (resolveActiveVolumeStream() == ActiveVolumeStream.MEDIA) {
+                volumeFraction.value = appliedFrac
+            }
         } else if (streamType == AudioManager.STREAM_RING && resolveActiveVolumeStream() == ActiveVolumeStream.RING) {
             volumeFraction.value = appliedFrac
             ringNormalizedVolume = appliedFrac
@@ -4087,7 +4097,7 @@ class NudgeAccessibilityService : AccessibilityService() {
             val quickModalComposeView = createComposeOverlay {
                 val isOpen by modalActive.collectAsState()
                 val latestSettings by effectiveSettingsState.collectAsState()
-                val volFraction by volumeFraction.collectAsState()
+                val mediaVol by mediaNormalizedVolumeState.collectAsState()
                 val callVol by callNormalizedVolumeState.collectAsState()
                 val isBtConnected by isBluetoothAudioConnected.collectAsState()
                 val latestRotation by rotationState.collectAsState()
@@ -4128,7 +4138,7 @@ class NudgeAccessibilityService : AccessibilityService() {
                     QuickVolumeModal(
                         volumeController = volumeController,
                         fineVolumeController = fineVolumeController,
-                        musicFractionExternal = if (::fineVolumeController.isInitialized) fineVolumeController.readSystemNormalizedVolume(AudioManager.STREAM_MUSIC) else mediaNormalizedVolume,
+                        musicFractionExternal = mediaVol,
                         sliderWidthDp = latestSettings.hudWidthDp,
                         sliderHeightDp = latestSettings.hudHeightDp,
                         sliderCornerRadiusDp = latestSettings.hudCornerRadiusDp,
@@ -4137,7 +4147,7 @@ class NudgeAccessibilityService : AccessibilityService() {
                         isBluetoothConnected = isBtConnected,
                         isCallActive = volumeController.isCallActive(this) || resolveActiveVolumeStream() == ActiveVolumeStream.CALL,
                         isAlwaysShowCallSlider = latestSettings.isAlwaysShowCallSliderInMixer,
-                        callFractionExternal = if (volumeController.isCallActive(this) || resolveActiveVolumeStream() == ActiveVolumeStream.CALL) volFraction else callVol,
+                        callFractionExternal = callVol,
                         onCallFractionChanged = { fraction ->
                             val now = SystemClock.uptimeMillis()
                             lastProgrammaticAudioTimeMs = now
