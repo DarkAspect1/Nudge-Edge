@@ -55,7 +55,7 @@
 - **Audio Mixer:** attach it to the volume slider or leave it floating.
 
   ---
-- **DND/Silent panel:** change between Three modes sound/vibrate/silent panel with an option to choose only 2 of them & dnd on/off panel.
+- **DND/Silent panel:** Three modes sound/vibrate/silent panel & dnd on/off panel.
 - **Modes/Actions panel:** add new custom modes with custom icons/colors/names or even edit the existing ones and change their order like how you want it to be! **How it works:** it sends a quick silent notification that can be used by different automation/routine apps to do the functionality you want. or even better, for automation apps specifically that can receive broadcasts, the app sends a broadcast when a mode is selected alongside the silent notification (there's a guide in the app for detailed info)
 - **Both panels are triggered using side buttons** with up to 7 different combinations (custom buttons included for devices that has an additional button). When the panels are open, you can switch between modes using volume buttons or gesture swiping!
 
